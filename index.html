@@ -71,13 +71,23 @@ header p{font-size:12px;opacity:.85;margin-top:4px}
 .drow b{font-weight:500;color:var(--sub);flex-shrink:0;margin-right:16px}
 .drow span{text-align:right}
 .danger-btn{width:100%;margin-top:18px;padding:13px 0;border-radius:13px;border:1px solid var(--danger);color:var(--danger);background:transparent;font-size:15px}
-.toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;z-index:30;display:none}
+.toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;z-index:40;display:none}
 .pick-sheet .panel{max-height:48vh}
 .pick-option{display:block;width:100%;padding:16px;margin-bottom:10px;border-radius:13px;border:1px solid var(--line);background:var(--card);font-size:15px;text-align:center;cursor:pointer}
 .pick-option.camera{background:var(--primary);color:#fff;border-color:var(--primary);font-weight:600}
 .backup-item{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px;margin-bottom:10px;font-size:14px;cursor:pointer}
 .backup-item.danger{color:var(--danger);border-color:var(--danger)}
 .hidden{display:none!important}
+/* ===== 页面内取景相机 ===== */
+.cam-sheet{z-index:25;background:#000}
+.cam-wrap{position:absolute;inset:0;display:flex;flex-direction:column;background:#000}
+#camVideo{flex:1;width:100%;object-fit:cover;background:#000}
+.cam-tip{position:absolute;top:42%;left:50%;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.55);padding:10px 18px;border-radius:12px;font-size:14px;white-space:nowrap;max-width:88vw;overflow:hidden;text-overflow:ellipsis}
+.cam-controls{display:flex;align-items:center;justify-content:space-between;padding:18px 26px 34px;background:#000}
+.cam-x{background:rgba(255,255,255,.16);color:#fff;border:none;border-radius:12px;padding:10px 16px;font-size:14px;min-width:64px}
+.cam-flip{background:rgba(255,255,255,.16);color:#fff;border:none;border-radius:12px;padding:10px 14px;font-size:18px;min-width:64px}
+.cam-shutter{width:68px;height:68px;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.4);outline:none}
+.cam-shutter:active{background:#ddd}
 </style>
 </head>
 <body>
@@ -121,10 +131,9 @@ header p{font-size:12px;opacity:.85;margin-top:4px}
   <div class="mask" onclick="closeSheet('pickSheet')"></div>
   <div class="panel">
     <h2>先拍一张好物照片</h2>
-    <button class="pick-option camera" id="pickCamera">📷 直接拍照</button>
+    <button class="pick-option camera" id="pickCamera">📷 直接拍照（页面内取景）</button>
     <button class="pick-option" id="pickAlbum">🖼 从相册选择</button>
     <button class="pick-option ghost" style="background:transparent;color:var(--sub)" id="pickSkip">跳过照片，直接填写</button>
-    <input type="file" id="pickCameraInput" accept="image/*" capture="environment" hidden>
     <input type="file" id="pickAlbumInput" accept="image/*" hidden>
   </div>
 </div>
@@ -156,7 +165,6 @@ header p{font-size:12px;opacity:.85;margin-top:4px}
         <div class="pbtn solid" id="phCamera">📷 重新拍照</div>
         <div class="pbtn ghost2" id="phAlbum">🖼 更换相册图</div>
       </div>
-      <input type="file" id="phCameraInput" accept="image/*" capture="environment" hidden>
       <input type="file" id="phAlbumInput" accept="image/*" hidden>
     </div>
     <div class="fgroup"><label>名称 *</label><input id="fName" placeholder="如：焦糖色亚麻布 / 隐形拉链 / 裁缝剪"></div>
@@ -207,7 +215,21 @@ header p{font-size:12px;opacity:.85;margin-top:4px}
   <div class="panel" id="detailBody"></div>
 </div>
 
+<!-- 页面内取景相机 -->
+<div class="sheet cam-sheet" id="camSheet">
+  <div class="cam-wrap">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div class="cam-tip hidden" id="camTip">正在启动相机…</div>
+    <div class="cam-controls">
+      <button class="cam-x" id="camClose">关闭</button>
+      <button class="cam-shutter" id="camShutter" aria-label="拍照"></button>
+      <button class="cam-flip" id="camFlip" title="切换镜头">🔄</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
+
 <script>
 const KEY='fabric_keeper_v2';
 let records=[];
@@ -230,25 +252,26 @@ function load(){
 function save(){localStorage.setItem(KEY,JSON.stringify(records))}
 
 function $(id){return document.getElementById(id)}
-function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',1500)}
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',1600)}
 
-// 图片压缩
+// 图片压缩（文件对象 → dataURL，长边800，JPEG质量0.72）
 function compressImage(file){
   return new Promise(res=>{
     const r=new FileReader();
     r.onload=e=>{
       const img=new Image();
-      img.onload=()=>{
-        const MAX=800;let w=img.width,h=img.height;
-        if(w>MAX){h=h*MAX/w;w=MAX}
-        const c=document.createElement('canvas');c.width=w;c.height=h;
-        c.getContext('2d').drawImage(img,0,0,w,h);
-        res(c.toDataURL('image/jpeg',0.72));
-      };
+      img.onload=()=>res(canvasToDataUrl(img,img.width,img.height));
       img.src=e.target.result;
     };
     r.readAsDataURL(file);
   });
+}
+function canvasToDataUrl(source,sw,sh){
+  const MAX=800;let w=sw,h=sh;
+  if(w>MAX){h=h*MAX/w;w=MAX}
+  const c=document.createElement('canvas');c.width=Math.round(w);c.height=Math.round(h);
+  c.getContext('2d').drawImage(source,0,0,sw,sh,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',0.72);
 }
 
 // 品类切换：控制幅宽字段显隐
@@ -262,6 +285,68 @@ document.querySelectorAll('.typerow .t').forEach(el=>{
   };
 });
 
+// ===== 页面内取景相机（getUserMedia）=====
+let camStream=null, camFacing='environment', camAfter=null;
+async function startCamera(){
+  stopCameraStream();
+  const tip=$('camTip');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    cameraFallback('当前环境不支持页面内相机');
+    return;
+  }
+  tip.classList.remove('hidden');tip.textContent='正在启动相机…';
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:camFacing,width:{ideal:1280},height:{ideal:1280}},
+      audio:false
+    });
+    const v=$('camVideo');v.srcObject=camStream;
+    await v.play().catch(()=>{});
+    tip.classList.add('hidden');
+  }catch(err){
+    console.warn('camera error',err);
+    cameraFallback('无法打开相机'+(err&&err.name==='NotAllowedError'?'（权限被拒绝）':''));
+  }
+}
+function stopCameraStream(){
+  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}
+  const v=$('camVideo');if(v)v.srcObject=null;
+}
+// 相机不可用时降级为相册选择，保证不白屏、不丢流程
+function cameraFallback(reason){
+  stopCameraStream();
+  $('camSheet').classList.remove('show');
+  toast(reason+'，已改用相册选图');
+  setTimeout(()=>{
+    if(camAfter==='pick'){$('pickAlbumInput').click()}
+    else if(camAfter==='edit'){$('phAlbumInput').click()}
+  },300);
+}
+function openCamera(after){
+  camAfter=after;
+  $('camSheet').classList.add('show');
+  startCamera();
+}
+function closeCameraSheet(){
+  stopCameraStream();
+  $('camSheet').classList.remove('show');
+}
+$('camClose').onclick=closeCameraSheet;
+$('camFlip').onclick=()=>{camFacing=(camFacing==='environment'?'user':'environment');startCamera()};
+$('camShutter').onclick=()=>{
+  const v=$('camVideo');
+  if(!camStream||!v.videoWidth){toast('相机还未就绪，请稍候');return}
+  const dataUrl=canvasToDataUrl(v,v.videoWidth,v.videoHeight);
+  curPhoto=dataUrl;
+  $('phPrev').src=curPhoto;
+  $('phWrap').classList.add('show');
+  closeCameraSheet();
+  if(camAfter==='pick'){
+    closeSheet('pickSheet');
+    openEdit(null);
+  }
+};
+
 // 点 + 先弹出选图面板
 function openPickSheet(){
   curPhoto='';
@@ -269,12 +354,9 @@ function openPickSheet(){
   $('pickSheet').classList.add('show');
 }
 $('addBtn').onclick=()=>openPickSheet();
-$('pickCamera').onclick=()=>$('pickCameraInput').click();
+$('pickCamera').onclick=()=>openCamera('pick');
 $('pickAlbum').onclick=()=>$('pickAlbumInput').click();
-$('pickSkip').onclick=()=>{
-  closeSheet('pickSheet');
-  openEdit(null);
-};
+$('pickSkip').onclick=()=>{closeSheet('pickSheet');openEdit(null)};
 
 // 选图回调（选图弹层 + 表单内更换图共用处理逻辑）
 async function handleFileSelect(e, fromPick){
@@ -290,11 +372,9 @@ async function handleFileSelect(e, fromPick){
     openEdit(null);
   }
 }
-$('pickCameraInput').onchange=e=>handleFileSelect(e,true);
 $('pickAlbumInput').onchange=e=>handleFileSelect(e,true);
-$('phCamera').onclick=()=>$('phCameraInput').click();
+$('phCamera').onclick=()=>openCamera('edit');
 $('phAlbum').onclick=()=>$('phAlbumInput').click();
-$('phCameraInput').onchange=e=>handleFileSelect(e,false);
 $('phAlbumInput').onchange=e=>handleFileSelect(e,false);
 $('phRemove').onclick=()=>{curPhoto="";$('phWrap').classList.remove('show');$('phPrev').src="";};
 
@@ -318,15 +398,15 @@ function openEdit(rec){
   if(curPhoto){$('phPrev').src=curPhoto;$('phWrap').classList.add('show')}
   else{$('phWrap').classList.remove('show');$('phPrev').src='';}
   $('fName').value=rec?rec.name:'';
-  $('fMat').value=rec?rec.material||'':'';
-  $('fWidth').value=rec?rec.width||'':'';
+  $('fMat').value=rec?rec.material:'';
+  $('fWidth').value=rec?rec.width:'';
   $('fQty').value=rec?rec.qty:'';
   $('fUnit').value=rec?rec.unit:'米';
   $('fPrice').value=rec?rec.price:'';
-  $('fPlatform').value=rec?rec.platform||'':'';
-  $('fSeller').value=rec?rec.seller||'':'';
+  $('fPlatform').value=rec?rec.platform:'';
+  $('fSeller').value=rec?rec.seller:'';
   $('fDate').value=rec?rec.date:new Date().toISOString().slice(0,10);
-  $('fNote').value=rec?rec.note||'':'';
+  $('fNote').value=rec?rec.note:'';
   $('editSheet').classList.add('show');
 }
 function closeSheet(id){$(id).classList.remove('show')}
@@ -442,14 +522,12 @@ function downloadBlob(blob, filename){
   setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url)},300);
 }
 
-// 导出 JSON
 $('expJsonBtn').onclick=()=>{
   const blob=new Blob([JSON.stringify(records,null,2)],{type:'application/json'});
   downloadBlob(blob,'fabric-ledger-backup-'+new Date().toISOString().slice(0,10)+'.json');
   toast('JSON 备份已导出');
 };
 
-// 导入 JSON（按 id 去重，重复项跳过）
 $('impJsonBtn').onclick=()=>$('importInput').click();
 $('importInput').onchange=e=>{
   const f=e.target.files&&e.target.files[0];
@@ -472,7 +550,6 @@ $('importInput').onchange=e=>{
   reader.readAsText(f);
 };
 
-// 导出 CSV（带 BOM，Excel/WPS 中文不乱码）
 $('expCsvBtn').onclick=()=>{
   const header=['下单时间','品类','名称','幅宽(cm)/材质','购买渠道','数量','单位','总价(元)','卖家/店铺','备注'];
   const rows=records.map(r=>[
@@ -491,13 +568,16 @@ $('expCsvBtn').onclick=()=>{
   toast('CSV 明细表已导出');
 };
 
-// 清空全部
 $('clearAllBtn').onclick=()=>{
   if(!confirm('确定清空全部记录吗？此操作不可恢复！建议先导出备份。'))return;
   if(!confirm('再次确认：真的要删除所有记录吗？'))return;
   records=[];save();render();
   closeSheet('backupSheet');toast('已清空全部记录');
 };
+
+// 页面不可见 / 相机弹层被遮罩关闭时释放摄像头
+window.addEventListener('pagehide',closeCameraSheet);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)closeCameraSheet()});
 
 load();render();
 </script>
