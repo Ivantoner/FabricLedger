@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>布艺小账本 V7</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:#f5f0e8; color:#3a3a3a; padding-bottom:80px; }
+.header { background:#8b6f47; color:#fff; padding:16px; text-align:center; position:sticky; top:0; z-index:10; box-shadow:0 2px 8px rgba(0,0,0,0.15); }
+.header h1 { font-size:18px; font-weight:600; }
+.header { display:flex; align-items:center; justify-content:space-between; padding:14px 16px !important; }
+.header h1 { font-size:17px; font-weight:600; }
+.header-backup-btn { background:rgba(255,255,255,0.22); color:#fff; border:1px solid rgba(255,255,255,0.4); border-radius:14px; padding:5px 12px; font-size:12px; cursor:pointer; white-space:nowrap; }
+.page-back-bar { display:flex; align-items:center; margin-bottom:12px; }
+.page-back-bar button { background:#fff; color:#6b5436; border:1px solid #e0d6c8; border-radius:16px; padding:6px 14px; font-size:13px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.06); }
+.page { display:none; padding:12px; }
+.page.active { display:block; }
+.card { background:#fff; border-radius:10px; padding:14px; margin-bottom:12px; box-shadow:0 1px 4px rgba(0,0,0,0.08); }
+.card h3 { font-size:15px; margin-bottom:12px; color:#6b5436; border-left:3px solid #8b6f47; padding-left:8px; }
+.form-row { display:flex; gap:10px; margin-bottom:10px; align-items:center; }
+.form-row label { width:72px; font-size:13px; color:#666; flex-shrink:0; }
+.form-row input,.form-row select { flex:1; padding:8px 10px; border:1px solid #d8cdbf; border-radius:6px; font-size:14px; background:#fdfbf8; }
+.btn { padding:10px 16px; border:none; border-radius:6px; font-size:14px; cursor:pointer; }
+.btn-primary { background:#8b6f47; color:#fff; width:100%; }
+.btn-secondary { background:#e8ddd0; color:#5a4630; }
+.btn-small { padding:6px 10px; font-size:12px; }
+.toolbar { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+.toolbar select,.toolbar input { padding:6px 8px; border:1px solid #d8cdbf; border-radius:6px; font-size:13px; }
+.toolbar input[type="text"] { flex:1; min-width:120px; }
+.record-item { background:#fdfbf8; border:1px solid #eee2d3; border-radius:8px; padding:10px; margin-bottom:8px; display:flex; gap:10px; align-items:flex-start; }
+.record-item input[type="checkbox"] { margin-top:4px; width:18px; height:18px; flex-shrink:0; }
+.record-info { flex:1; font-size:13px; line-height:1.6; }
+.record-title { font-weight:600; font-size:14px; color:#4a3826; }
+.record-meta { color:#777; font-size:12px; }
+.record-amount { color:#b85c38; font-weight:600; }
+.record-actions { display:flex; gap:6px; flex-direction:column; }
+.summary-bar { position:fixed; bottom:0; left:0; right:0; background:#fff; padding:10px 16px; border-top:1px solid #e0d6c8; display:flex; justify-content:space-around; font-size:13px; box-shadow:0 -2px 6px rgba(0,0,0,0.08); }
+.summary-bar span b { color:#8b6f47; font-size:15px; }
+.backup-section { margin-bottom:20px; }
+.backup-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+.format-group,.range-group { margin-bottom:12px; }
+.format-group label,.range-group label { display:block; font-size:13px; color:#666; margin-bottom:6px; }
+.radio-group { display:flex; gap:16px; }
+.radio-group label { display:flex; align-items:center; gap:4px; font-size:14px; color:#333; }
+textarea#importJson { width:100%; height:100px; padding:8px; border:1px solid #d8cdbf; border-radius:6px; font-size:12px; resize:vertical; }
+.import-preview { margin-top:12px; max-height:300px; overflow-y:auto; }
+.import-item { padding:8px; border-bottom:1px solid #eee; font-size:13px; display:flex; gap:8px; align-items:flex-start; }
+.import-item.duplicate { opacity:0.6; background:#f5f5f5; }
+.import-item .dup-tag { color:#999; font-size:11px; background:#eee; padding:1px 4px; border-radius:3px; margin-left:4px; }
+.toast { position:fixed; top:60px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.75); color:#fff; padding:10px 20px; border-radius:20px; font-size:13px; z-index:999; display:none; }
+.empty-tip { text-align:center; color:#999; padding:30px 0; font-size:13px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <span style="width:60px"></span>
+  <h1>🧵 布艺小账本 V7</h1>
+  <button class="header-backup-btn" onclick="goToPage('backupPage')">数据备份</button>
+</div>
+<!-- 账本记录页 -->
+<div class="page active" id="recordPage">
+  <div class="card">
+    <h3>新增记录</h3>
+    <div class="form-row">
+      <label>日期</label>
+      <input type="date" id="date">
+    </div>
+    <div class="form-row">
+      <label>分类</label>
+      <select id="category" onchange="onCategoryChange()">
+        <option value="布料">布料</option>
+        <option value="辅料">辅料</option>
+        <option value="其他">其他</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label id="specLabel">幅宽(cm)</label>
+      <input type="text" id="spec" placeholder="如 145 / 110">
+    </div>
+    <div class="form-row">
+      <label>名称</label>
+      <input type="text" id="name" placeholder="布料/辅料名称">
+    </div>
+    <div class="form-row">
+      <label>数量</label>
+      <input type="number" step="0.01" id="quantity" placeholder="数量">
+      <select id="unit" style="flex:0.6">
+        <option value="米">米</option>
+        <option value="码">码</option>
+        <option value="个">个</option>
+        <option value="包">包</option>
+        <option value="卷">卷</option>
+        <option value="件">件</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>单价(元)</label>
+      <input type="number" step="0.01" id="price" placeholder="单价">
+    </div>
+    <div class="form-row">
+      <label>备注</label>
+      <input type="text" id="note" placeholder="可选备注">
+    </div>
+    <button class="btn btn-primary" onclick="addRecord()">保存记录</button>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <select id="filterCategory" onchange="renderRecords()">
+        <option value="全部">全部分类</option>
+        <option value="布料">布料</option>
+        <option value="辅料">辅料</option>
+        <option value="其他">其他</option>
+      </select>
+      <input type="text" id="searchKey" placeholder="搜索名称/备注" oninput="renderRecords()">
+      <button class="btn btn-secondary btn-small" onclick="toggleSelectAll()">全选</button>
+    </div>
+    <div id="recordList"></div>
+    <div class="empty-tip" id="emptyTip" style="display:none">暂无记录，先添加一条吧</div>
+  </div>
+</div>
+
+<!-- 数据备份页 -->
+<div class="page" id="backupPage">
+  <div class="page-back-bar">
+    <button onclick="goToPage('recordPage')">← 返回账本记录</button>
+  </div>
+  <!-- 导出区 -->
+  <div class="card backup-section">
+    <h3>📤 导出备份</h3>
+    <div class="format-group">
+      <label>导出格式</label>
+      <div class="radio-group">
+        <label><input type="radio" name="exportFormat" value="json" checked> JSON 备份</label>
+        <label><input type="radio" name="exportFormat" value="excel"> Excel 表格</label>
+      </div>
+    </div>
+    <div class="range-group">
+      <label>导出范围</label>
+      <div class="radio-group">
+        <label><input type="radio" name="exportRange" value="all" checked> 全部记录</label>
+        <label><input type="radio" name="exportRange" value="selected"> 已勾选记录</label>
+      </div>
+    </div>
+    <div class="backup-actions">
+      <button class="btn btn-primary" style="flex:1" onclick="handleExport()">导出文件</button>
+      <button class="btn btn-secondary" onclick="copyJsonBackup()">复制JSON文本</button>
+    </div>
+  </div>
+
+  <!-- 导入区 -->
+  <div class="card backup-section">
+    <h3>📥 导入备份</h3>
+    <div class="format-group">
+      <label>导入格式</label>
+      <div class="radio-group">
+        <label><input type="radio" name="importFormat" value="json" checked onchange="switchImportMode()"> JSON 文本</label>
+        <label><input type="radio" name="importFormat" value="excel" onchange="switchImportMode()"> Excel 文件</label>
+      </div>
+    </div>
+
+    <div id="jsonImportBox">
+      <label style="font-size:13px;color:#666;margin-bottom:6px;display:block">粘贴JSON备份内容：</label>
+      <textarea id="importJson" placeholder="将之前复制的JSON备份粘贴到这里"></textarea>
+      <button class="btn btn-secondary" style="margin-top:10px;width:100%" onclick="parseJsonImport()">解析JSON记录</button>
+    </div>
+
+    <div id="excelImportBox" style="display:none">
+      <input type="file" id="excelFile" accept=".xlsx,.xls" style="margin-bottom:10px;width:100%">
+      <button class="btn btn-secondary" style="width:100%" onclick="parseExcelImport()">解析Excel记录</button>
+    </div>
+
+    <div class="import-preview" id="importPreview"></div>
+    <div id="importActionBar" style="display:none;margin-top:12px">
+      <button class="btn btn-primary" onclick="importSelectedRecords()">导入勾选记录</button>
+      <p style="font-size:12px;color:#888;margin-top:8px" id="importTip"></p>
+    </div>
+  </div>
+</div>
+
+<div class="summary-bar">
+  <span>布料总米数：<b id="totalMeter">0</b> 米</span>
+  <span>总条数：<b id="totalCount">0</b> 条</span>
+  <span>总金额：<b id="totalAmount">¥0.00</b></span>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'fabric_ledger_records_v6';
+let records = [];
+let pendingImportRecords = [];
+let selectAll = false;
+
+// 初始化
+function init() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try { records = JSON.parse(saved); } catch(e) { records = []; }
+  }
+  // 默认填今天日期
+  document.getElementById('date').value = new Date().toISOString().split('T')[0];
+  renderRecords();
+}
+
+// 页面跳转（按钮切换，不再使用顶部Tab）
+function goToPage(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pageId).classList.add('active');
+  // 备份页隐藏底部汇总栏，记录页显示
+  const summaryBar = document.querySelector('.summary-bar');
+  summaryBar.style.display = pageId === 'recordPage' ? 'flex' : 'none';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// 分类切换：布料显示幅宽，其他显示规格
+function onCategoryChange() {
+  const cat = document.getElementById('category').value;
+  const label = document.getElementById('specLabel');
+  label.textContent = cat === '布料' ? '幅宽(cm)' : '规格';
+}
+
+// 新增记录
+function addRecord() {
+  const date = document.getElementById('date').value;
+  const category = document.getElementById('category').value;
+  const spec = document.getElementById('spec').value.trim();
+  const name = document.getElementById('name').value.trim();
+  const quantity = parseFloat(document.getElementById('quantity').value) || 0;
+  const unit = document.getElementById('unit').value;
+  const price = parseFloat(document.getElementById('price').value) || 0;
+  const note = document.getElementById('note').value.trim();
+  const amount = quantity * price;
+
+  if (!date || !name) { showToast('请填写日期和名称'); return; }
+
+  const record = {
+    id: Date.now() + '_' + Math.random().toString(36).substr(2,6),
+    date, category, spec, name, quantity, unit, price: price.toFixed(2),
+    amount: amount.toFixed(2), note
+  };
+  records.unshift(record);
+  saveData();
+  renderRecords();
+  // 清空表单
+  document.getElementById('name').value = '';
+  document.getElementById('quantity').value = '';
+  document.getElementById('price').value = '';
+  document.getElementById('note').value = '';
+  showToast('保存成功');
+}
+
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  renderSummary();
+}
+
+// 渲染列表
+function renderRecords() {
+  const filterCat = document.getElementById('filterCategory').value;
+  const key = document.getElementById('searchKey').value.trim().toLowerCase();
+  const list = document.getElementById('recordList');
+  const emptyTip = document.getElementById('emptyTip');
+
+  let filtered = records.filter(r => {
+    const catMatch = filterCat === '全部' || r.category === filterCat;
+    const keyMatch = !key || r.name.toLowerCase().includes(key) || (r.note && r.note.toLowerCase().includes(key));
+    return catMatch && keyMatch;
+  });
+
+  if (filtered.length === 0) {
+    list.innerHTML = '';
+    emptyTip.style.display = 'block';
+  } else {
+    emptyTip.style.display = 'none';
+    list.innerHTML = filtered.map(r => `
+      <div class="record-item">
+        <input type="checkbox" data-id="${r.id}" class="record-check" onchange="updateSelectAllState()">
+        <div class="record-info">
+          <div class="record-title">${r.name} <span class="record-amount">¥${r.amount}</span></div>
+          <div class="record-meta">
+            ${r.date} · ${r.category}
+            ${r.spec ? ` · ${r.category==='布料'?'幅宽':'规格'} ${r.spec}` : ''}
+            · ${r.quantity} ${r.unit} × ¥${r.price}
+          </div>
+          ${r.note ? `<div class="record-meta">备注：${r.note}</div>` : ''}
+        </div>
+        <div class="record-actions">
+          <button class="btn btn-secondary btn-small" onclick="editRecord('${r.id}')">编辑</button>
+          <button class="btn btn-secondary btn-small" onclick="deleteRecord('${r.id}')">删除</button>
+        </div>
+      </div>
+    `).join('');
+  }
+  renderSummary();
+}
+
+function editRecord(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('date').value = r.date;
+  document.getElementById('category').value = r.category;
+  onCategoryChange();
+  document.getElementById('spec').value = r.spec || '';
+  document.getElementById('name').value = r.name;
+  document.getElementById('quantity').value = r.quantity;
+  document.getElementById('unit').value = r.unit;
+  document.getElementById('price').value = r.price;
+  document.getElementById('note').value = r.note || '';
+  deleteRecord(id, true);
+  window.scrollTo({top:0, behavior:'smooth'});
+  showToast('已载入表单，修改后点保存');
+}
+
+function deleteRecord(id, silent) {
+  records = records.filter(x => x.id !== id);
+  saveData();
+  renderRecords();
+  if (!silent) showToast('已删除');
+}
+
+function toggleSelectAll() {
+  selectAll = !selectAll;
+  document.querySelectorAll('.record-check').forEach(cb => cb.checked = selectAll);
+  event.target.textContent = selectAll ? '取消全选' : '全选';
+}
+
+function updateSelectAllState() {
+  const all = document.querySelectorAll('.record-check');
+  const checked = document.querySelectorAll('.record-check:checked');
+  const btn = event.target.closest('.toolbar').querySelector('button');
+  if (all.length === checked.length && all.length > 0) {
+    btn.textContent = '取消全选'; selectAll = true;
+  } else {
+    btn.textContent = '全选'; selectAll = false;
+  }
+}
+
+// 获取当前勾选的记录ID
+function getCheckedRecordIds() {
+  return Array.from(document.querySelectorAll('.record-check:checked')).map(cb => cb.dataset.id);
+}
+
+// 汇总
+function renderSummary() {
+  let totalMeter = 0, totalAmount = 0;
+  records.forEach(r => {
+    totalAmount += parseFloat(r.amount);
+    if (r.category === '布料' && (r.unit === '米' || r.unit === '码')) {
+      totalMeter += parseFloat(r.quantity);
+    }
+  });
+  document.getElementById('totalMeter').textContent = totalMeter.toFixed(1);
+  document.getElementById('totalCount').textContent = records.length;
+  document.getElementById('totalAmount').textContent = '¥' + totalAmount.toFixed(2);
+}
+
+// ========== 备份导出逻辑 ==========
+function getExportRecords() {
+  const range = document.querySelector('input[name="exportRange"]:checked').value;
+  if (range === 'selected') {
+    const ids = getCheckedRecordIds();
+    return records.filter(r => ids.includes(r.id));
+  }
+  return records;
+}
+
+function handleExport() {
+  const format = document.querySelector('input[name="exportFormat"]:checked').value;
+  const data = getExportRecords();
+  if (data.length === 0) { showToast('没有可导出的记录'); return; }
+
+  if (format === 'json') {
+    exportJson(data);
+  } else {
+    exportExcel(data);
+  }
+}
+
+// 导出JSON
+function exportJson(data) {
+  const backup = {
+    version: 'v7',
+    exportTime: new Date().toISOString(),
+    records: data
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `布艺账本备份_${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('JSON文件已导出');
+}
+
+// 复制JSON到剪贴板
+function copyJsonBackup() {
+  const data = getExportRecords();
+  if (data.length === 0) { showToast('没有可复制的记录'); return; }
+  const backup = { version:'v7', exportTime:new Date().toISOString(), records:data };
+  const text = JSON.stringify(backup, null, 2);
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('JSON已复制，可粘贴到备忘录保存');
+  }).catch(() => {
+    // 降级方案
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    showToast('JSON已复制');
+  });
+}
+
+// 导出Excel
+function exportExcel(data) {
+  const rows = data.map(r => ({
+    '日期': r.date,
+    '分类': r.category,
+    '名称': r.name,
+    r.category === '布料' ? '幅宽(cm)' : '规格': r.spec || '',
+    '数量': r.quantity,
+    '单位': r.unit,
+    '单价(元)': r.price,
+    '金额(元)': r.amount,
+    '备注': r.note || ''
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '布艺账本');
+  XLSX.writeFile(wb, `布艺账本备份_${new Date().toISOString().split('T')[0]}.xlsx`);
+  showToast('Excel表格已导出');
+}
+
+// ========== 备份导入逻辑 ==========
+function switchImportMode() {
+  const format = document.querySelector('input[name="importFormat"]:checked').value;
+  document.getElementById('jsonImportBox').style.display = format === 'json' ? 'block' : 'none';
+  document.getElementById('excelImportBox').style.display = format === 'excel' ? 'block' : 'none';
+  pendingImportRecords = [];
+  document.getElementById('importPreview').innerHTML = '';
+  document.getElementById('importActionBar').style.display = 'none';
+}
+
+// 解析JSON导入
+function parseJsonImport() {
+  const text = document.getElementById('importJson').value.trim();
+  if (!text) { showToast('请先粘贴JSON内容'); return; }
+  let parsed;
+  try { parsed = JSON.parse(text); } catch(e) { showToast('JSON格式有误，解析失败'); return; }
+
+  // 兼容多种格式：纯数组、{records:[...]}、{data:[...]}
+  let rawList = [];
+  if (Array.isArray(parsed)) rawList = parsed;
+  else if (Array.isArray(parsed.records)) rawList = parsed.records;
+  else if (Array.isArray(parsed.data)) rawList = parsed.data;
+  else { showToast('未识别到记录列表'); return; }
+
+  pendingImportRecords = normalizeImportData(rawList);
+  renderImportPreview();
+}
+
+// 解析Excel导入
+function parseExcelImport() {
+  const file = document.getElementById('excelFile').files[0];
+  if (!file) { showToast('请先选择Excel文件'); return; }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(e.target.result, {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws);
+      pendingImportRecords = normalizeImportData(rows);
+      renderImportPreview();
+    } catch(err) {
+      showToast('Excel解析失败，请检查文件格式');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// 统一字段格式，兼容Excel列名
+function normalizeImportData(rawList) {
+  const existingKeys = new Set(records.map(r => `${r.date}_${r.name}_${r.quantity}_${r.price}`));
+  return rawList.map((item, idx) => {
+    const date = item['日期'] || item.date || new Date().toISOString().split('T')[0];
+    const category = item['分类'] || item.category || '布料';
+    const name = item['名称'] || item.name || '';
+    const spec = item['幅宽(cm)'] || item['规格'] || item.spec || '';
+    const quantity = parseFloat(item['数量'] || item.quantity || 0);
+    const unit = item['单位'] || item.unit || '米';
+    const price = parseFloat(item['单价(元)'] || item.price || 0).toFixed(2);
+    const amount = parseFloat(item['金额(元)'] || item.amount || (quantity * price)).toFixed(2);
+    const note = item['备注'] || item.note || '';
+
+    const dupKey = `${date}_${name}_${quantity}_${price}`;
+    const isDuplicate = existingKeys.has(dupKey);
+
+    return {
+      tempId: `imp_${idx}_${Date.now()}`,
+      date, category, spec, name, quantity, unit, price, amount, note,
+      duplicate: isDuplicate
+    };
+  }).filter(r => r.name); // 过滤无名称的空行
+}
+
+// 渲染导入预览
+function renderImportPreview() {
+  const box = document.getElementById('importPreview');
+  const bar = document.getElementById('importActionBar');
+  const tip = document.getElementById('importTip');
+
+  if (pendingImportRecords.length === 0) {
+    box.innerHTML = '<p class="empty-tip">未解析到有效记录</p>';
+    bar.style.display = 'none';
+    return;
+  }
+
+  const dupCount = pendingImportRecords.filter(r => r.duplicate).length;
+  tip.textContent = `共解析 ${pendingImportRecords.length} 条，其中 ${dupCount} 条重复（默认不勾选）`;
+
+  box.innerHTML = pendingImportRecords.map(r => `
+    <div class="import-item ${r.duplicate ? 'duplicate' : ''}">
+      <input type="checkbox" data-tid="${r.tempId}" ${r.duplicate ? '' : 'checked'} class="import-check">
+      <div>
+        <div>${r.name} <span class="record-amount">¥${r.amount}</span>
+          ${r.duplicate ? '<span class="dup-tag">重复</span>' : ''}
+        </div>
+        <div class="record-meta">${r.date} · ${r.category} · ${r.quantity}${r.unit} · ${r.spec || ''}</div>
+      </div>
+    </div>
+  `).join('');
+  bar.style.display = 'block';
+}
+
+// 导入选中记录
+function importSelectedRecords() {
+  const checked = Array.from(document.querySelectorAll('.import-check:checked'));
+  if (checked.length === 0) { showToast('请勾选要导入的记录'); return; }
+  const selectedTids = checked.map(cb => cb.dataset.tid);
+  const toAdd = pendingImportRecords.filter(r => selectedTids.includes(r.tempId));
+
+  let addCount = 0;
+  toAdd.forEach(r => {
+    records.unshift({
+      id: Date.now() + '_' + Math.random().toString(36).substr(2,6),
+      date: r.date, category: r.category, spec: r.spec, name: r.name,
+      quantity: r.quantity, unit: r.unit, price: r.price, amount: r.amount, note: r.note
+    });
+    addCount++;
+  });
+
+  saveData();
+  renderRecords();
+  showToast(`成功导入 ${addCount} 条记录`);
+  // 清空预览
+  pendingImportRecords = [];
+  document.getElementById('importPreview').innerHTML = '';
+  document.getElementById('importActionBar').style.display = 'none';
+  document.getElementById('importJson').value = '';
+  document.getElementById('excelFile').value = '';
+}
+
+// 提示框
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 2000);
+}
+
+init();
+</script>
+</body>
+</html>
