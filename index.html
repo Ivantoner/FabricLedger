@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>布料台账 V16</title>
+<title>布料台账 V17</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;padding:0;background:#f5f3ee;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#3a2e22;font-size:14px}
@@ -20,18 +20,37 @@ h1{font-size:16px;margin:0;flex:1}
 .stats b{color:#8b3a1f;font-size:14px}
 .list{padding:0 12px 90px}
 .card{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
-.card .row1{display:flex;align-items:center;gap:8px}
-.card .name{font-weight:600;color:#4a3520;font-size:14px}
-.card .shop{font-size:12px;color:#6b4a22;background:#f3ece0;padding:1px 8px;border-radius:10px}
-.card .date{margin-left:auto;font-size:12px;color:#888}
-.card .meta{margin-top:6px;font-size:13px;line-height:1.8}
-.card .meta span{display:inline-block;margin-right:10px}
+.card-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.card-main{display:flex;gap:10px;align-items:flex-start}
+.card-thumb{width:84px;height:84px;flex:none;border-radius:8px;object-fit:cover;border:1px solid #eee;cursor:pointer}
+.card-info{flex:1;min-width:0}
+.card-info .name{font-weight:600;color:#4a3520;font-size:14px;line-height:1.4}
+.card-info .shop{font-size:11px;color:#6b4a22;background:#f3ece0;padding:1px 7px;border-radius:10px;margin-left:6px}
+.card-info .meta{margin-top:5px;font-size:12.5px;line-height:1.75;color:#555}
+.card-info .meta span{display:inline-block;margin-right:8px;white-space:nowrap}
+.card-info .meta b{color:#8b3a1f}
+.card .date{font-size:12px;color:#888;margin-left:auto}
 .card .adv{margin-top:6px;font-size:12px;color:#7a5a2a;background:#fdf6e8;border-left:3px solid #d9b866;padding:5px 8px;border-radius:0 6px 6px 0;white-space:pre-wrap;word-break:break-all}
 .card .note{margin-top:6px;color:#666;font-size:12px;white-space:pre-wrap;word-break:break-all}
 .card .thumbs{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:2px}
-.card .thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #eee;flex:none}
+.card .thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #eee;flex:none;cursor:pointer}
 .card .result-thumbs img{width:56px;height:56px;opacity:.92}
 .card .thumbs .label{font-size:11px;color:#999;align-self:center;flex:none}
+/* 款式放大预览弹窗 */
+.zoom-mask{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:80;display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.zoom-mask.show{display:flex}
+.zoom-box{max-width:100%;max-height:75vh;display:flex;align-items:center;justify-content:center}
+.zoom-box svg{width:min(340px,88vw);height:auto;max-height:75vh}
+.zoom-tpl-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+.zoom-close{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.15);color:#fff;border:none;width:38px;height:38px;border-radius:50%;font-size:20px}
+.tpl-zoom-btn{display:block;margin:8px auto 0;border:1px solid #c9b89a;background:#fff;color:#8b6b3f;border-radius:14px;font-size:12px;padding:4px 14px}
+
+/* 照片大图查看 */
+.photo-mask{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:90;display:none;align-items:center;justify-content:center;padding:16px}
+.photo-mask.show{display:flex}
+.photo-mask img{max-width:100%;max-height:86vh;border-radius:8px}
+.photo-mask .pm-close{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.15);color:#fff;border:none;width:38px;height:38px;border-radius:50%;font-size:20px}
+
 .card .actions{margin-top:8px;display:flex;gap:14px;font-size:12px}
 .card .actions button{background:none;border:none;color:#8b6b3f;padding:0 4px}
 .card .actions .del{color:#c44}
@@ -75,10 +94,10 @@ h1{font-size:16px;margin:0;flex:1}
 <body>
 <header>
   <div class="hdr-top">
-    <h1>🧵 布料台账 V16</h1>
+    <h1>🧵 布料台账 V17</h1>
     <div class="toolbar">
       <button class="primary" onclick="openForm()">＋ 新增</button>
-      <button onclick="toggleMore(event)">⋯ 更多</button>
+      <button onclick="toggleMore(event)">💾 备份</button>
     </div>
   </div>
   <div id="moreMenu" class="more-menu">
@@ -130,8 +149,9 @@ h1{font-size:16px;margin:0;flex:1}
     <div class="form-item"><label>② 名称 / 品名</label><input id="inName" placeholder="如：奶咖色亚麻西装料"></div>
 
     <div class="form-item" style="display:flex;gap:8px">
-      <div style="flex:1"><label>③ 数量(米)</label><input type="number" step="0.01" id="inQty" inputmode="decimal"></div>
-      <div style="flex:1"><label>单价(元/米)</label><input type="number" step="0.01" id="inPrice" inputmode="decimal"></div>
+      <div style="flex:1.2"><label>③ 数量(米)</label><input type="number" step="0.01" id="inQty" inputmode="decimal"></div>
+      <div style="flex:1.2"><label>单价(元/米)</label><input type="number" step="0.01" id="inPrice" inputmode="decimal"></div>
+      <div style="flex:1"><label>幅宽(cm)</label><input type="number" step="1" id="inWidth" inputmode="numeric" placeholder="如140"></div>
     </div>
     <div class="form-item"><label>④ 金额(元，留空自动=数量×单价)</label><input type="number" step="0.01" id="inAmount" inputmode="decimal"></div>
 
@@ -154,7 +174,7 @@ h1{font-size:16px;margin:0;flex:1}
       </datalist>
     </div>
 
-    <div class="form-item"><label>⑧ 备注</label><textarea id="inNote" placeholder="幅宽、批次、手感、购买日期等"></textarea></div>
+    <div class="form-item"><label>⑧ 备注</label><textarea id="inNote" placeholder="批次、手感、购买日期、特殊说明等"></textarea></div>
 
     <div class="form-item">
       <div class="advice-head"><label style="margin-bottom:0">⑨ 缝纫建议（适合做什么）</label>
@@ -163,15 +183,16 @@ h1{font-size:16px;margin:0;flex:1}
     </div>
 
     <div class="form-item">
-      <label>⑩ 成品展示照片（做好后补拍）</label>
-      <input type="file" id="inResultPhotos" accept="image/*" multiple style="font-size:12px">
-      <div class="photo-preview" id="resultPrev"></div>
+      <label>⑩ 款式效果预览（用布料图自动贴图，仅供参考）</label>
+      <div class="tpl-row" id="tplRow"></div>
+      <div class="tpl-preview" id="tplPreview"></div>
+      <button type="button" class="tpl-zoom-btn" onclick="openZoomTpl()">🔍 放大预览款式</button>
     </div>
 
     <div class="form-item">
-      <label>款式效果预览（用布料图自动贴图，仅供参考）</label>
-      <div class="tpl-row" id="tplRow"></div>
-      <div class="tpl-preview" id="tplPreview"></div>
+      <label>⑪ 成品展示照片（做好后补拍）</label>
+      <input type="file" id="inResultPhotos" accept="image/*" multiple style="font-size:12px">
+      <div class="photo-preview" id="resultPrev"></div>
     </div>
 
     <div class="btns">
@@ -193,6 +214,21 @@ h1{font-size:16px;margin:0;flex:1}
       <button class="ok" onclick="doImport()">开始导入</button>
     </div>
   </div>
+</div>
+
+
+<!-- 款式放大预览弹窗 -->
+<div class="zoom-mask" id="zoomMask" onclick="if(event.target===this)closeZoomTpl()">
+  <button class="zoom-close" onclick="closeZoomTpl()">×</button>
+  <div class="zoom-box" id="zoomBox"></div>
+  <div class="zoom-tpl-row" id="zoomTplRow"></div>
+</div>
+
+
+<!-- 照片大图查看弹窗 -->
+<div class="photo-mask" id="photoMask" onclick="if(event.target===this)closePhoto()">
+  <button class="pm-close" onclick="closePhoto()">×</button>
+  <img id="photoBig" src="">
 </div>
 
 <div class="toast" id="toast"></div>
@@ -224,7 +260,8 @@ function normalize(rec){
     amount:Number(rec.amount??rec.total??rec.jine)||0,
     note:rec.note||rec.remark||rec.memo||rec.beizhu||'',
     advice:rec.advice||rec.sewAdvice||rec.suggest||'',
-    photos:Array.isArray(rec.photos)?rec.photos:(Array.isArray(rec.images)?rec.images:[]),
+    width:Number(rec.width??rec.fukuan??rec.bukuang??rec幅宽)||0,
+    photos:Array.isArray(rec.photos)?rec.photos:(Array.isArray(rec.images)?rec.images:(Array.isArray(rec.pic)?rec.pic:(Array.isArray(rec.imgList)?rec.imgList:(Array.isArray(rec.photoList)?rec.photoList:(Array.isArray(rec.pictures)?rec.pictures:[]))))),
     resultPhotos:Array.isArray(rec.resultPhotos)?rec.resultPhotos:(Array.isArray(rec.finishPhotos)?rec.finishPhotos:[])
   };
   if((!out.amount)&&out.quantity&&out.price){out.amount=Math.round(out.quantity*out.price*100)/100}
@@ -237,17 +274,23 @@ function rescanOldData(silent){
     for(let i=0;i<localStorage.length;i++){
       const k=localStorage.key(i);if(!k||k===STORAGE_KEY)continue;
       let v;try{v=JSON.parse(localStorage.getItem(k))}catch(e){continue}
-      if(Array.isArray(v)&&v.length>0&&v.some(r=>r&&(r.shop||r.seller||r.quantity||r.meters||r.amount||r.photos||r.images))){
-        candidates.push({key:k,data:v,score:v.filter(r=>r&&(r.shop||r.seller||r.quantity||r.amount)).length});
+      let arr = Array.isArray(v)?v:(v.records||v.data||[]);
+      if(Array.isArray(arr)&&arr.length>0&&arr.some(r=>r&&(r.shop||r.seller||r.quantity||r.meters||r.amount||r.photos||r.images||r.pic))){
+        candidates.push({key:k,data:arr});
       }
     }
   }catch(e){}
   if(candidates.length===0){if(!silent)toast('未发现其他旧版存储数据');return}
-  candidates.sort((a,b)=>b.score-a.score);
-  const best=candidates[0];
   let added=0,merged=0;const existIds=new Set(records.map(r=>r.id));
-  best.data.forEach(raw=>{const n=normalize(raw);if(!n)return;if(existIds.has(n.id)){merged++;return}records.push(n);existIds.add(n.id);added++});
-  save();showTip('已从旧存储「'+best.key+'」导入 '+added+' 条，跳过重复 '+merged+' 条');render();
+  const keysTouched=[];
+  candidates.forEach(cand=>{
+    cand.data.forEach(raw=>{const n=normalize(raw);if(!n)return;
+      if(existIds.has(n.id)){merged++;return}records.push(n);existIds.add(n.id);added++});
+    keysTouched.push(cand.key);
+  });
+  save();
+  const msg='已扫描 '+keysTouched.length+' 个旧存储，新增 '+added+' 条，跳过重复 '+merged+' 条';
+  showTip(msg);render();
   if(!silent)toast('导入完成：新增 '+added+' 条');
 }
 function showTip(msg){const t=document.getElementById('tip');t.textContent=msg;t.style.display='block'}
@@ -283,25 +326,34 @@ function render(){
   list.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.id||'').localeCompare(a.id||''));
   wrap.innerHTML=list.map(r=>{
     const checked=selected.has(r.id)?'checked':'';
-    const imgs=(r.photos||[]).map(p=>'<img src="'+p+'" onclick="viewPhoto(this.src)">').join('');
+    const mainImg=(r.photos&&r.photos[0])?('<img class="card-thumb" src="'+r.photos[0]+'" onclick="viewPhoto(this.src)">'):'<div class="card-thumb" style="background:#f3ece0;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:11px">无图</div>';
+    const moreImgs=(r.photos||[]).slice(1).map(p=>'<img src="'+p+'" onclick="viewPhoto(this.src)">').join('');
     const resImgs=(r.resultPhotos||[]).map(p=>'<img src="'+p+'" onclick="viewPhoto(this.src)">').join('');
     return '<div class="card">'
-      +'<div class="row1"><input type="checkbox" class="checkbox" '+checked+' onchange="toggleSel(\''+r.id+'\',this.checked)">'
-      +'<span class="name">'+esc(r.name||'未命名布料')+'</span>'
-      +(r.shop?'<span class="shop">'+esc(r.shop)+'</span>':'')
+      +'<div class="card-head"><input type="checkbox" class="checkbox" '+checked+' onchange="toggleSel(\''+r.id+'\',this.checked)">'
       +'<span class="date">'+esc(r.date)+'</span></div>'
-      +'<div class="meta"><span>米数：<b>'+fmt(r.quantity)+'</b></span><span>单价：'+fmt(r.price)+'</span><span>金额：<b>¥'+fmt(r.amount)+'</b></span>'
+      +'<div class="card-main">'
+      +mainImg
+      +'<div class="card-info">'
+      +'<div><span class="name">'+esc(r.name||'未命名布料')+'</span>'+(r.shop?'<span class="shop">'+esc(r.shop)+'</span>':'')+'</div>'
+      +'<div class="meta">'
+      +(r.width?'<span>幅宽：<b>'+fmt(r.width)+'</b>cm</span>':'')
       +(r.material?'<span>材质：'+esc(r.material)+'</span>':'')
-      +(r.channel?'<span>渠道：'+esc(r.channel)+'</span>':'')+'</div>'
+      +'<span>米数：<b>'+fmt(r.quantity)+'</b></span>'
+      +'<span>单价：'+fmt(r.price)+'</span>'
+      +'<span>金额：<b>¥'+fmt(r.amount)+'</b></span>'
+      +(r.channel?'<span>渠道：'+esc(r.channel)+'</span>':'')
+      +'</div></div></div>'
+      +(moreImgs?'<div class="thumbs">'+moreImgs+'</div>':'')
       +(r.advice?'<div class="adv">✂️ '+esc(r.advice).replace(/\n/g,'<br>')+'</div>':'')
       +(r.note?'<div class="note">📝 '+esc(r.note)+'</div>':'')
-      +(imgs?'<div class="thumbs">'+imgs+'</div>':'')
       +(resImgs?'<div class="thumbs result-thumbs"><span class="label">成品：</span>'+resImgs+'</div>':'')
       +'<div class="actions"><button onclick="openForm(\''+r.id+'\')">编辑</button><button class="del" onclick="delRecord(\''+r.id+'\')">删除</button></div>'
       +'</div>';
   }).join('');
 }
-function viewPhoto(src){window.open(src,'_blank')}
+function viewPhoto(src){document.getElementById('photoBig').src=src;document.getElementById('photoMask').classList.add('show')}
+function closePhoto(){document.getElementById('photoMask').classList.remove('show');document.getElementById('photoBig').src=''}
 function toggleSel(id,on){on?selected.add(id):selected.delete(id);render()}
 function toggleAll(cb){const list=getFiltered();if(cb.checked){list.forEach(r=>selected.add(r.id))}else{list.forEach(r=>selected.delete(r.id))}render()}
 function clearSel(){selected.clear();render()}
@@ -327,12 +379,13 @@ function openForm(id){
     document.getElementById('inAmount').value=r.amount||'';
     document.getElementById('inNote').value=r.note||'';
     document.getElementById('inAdvice').value=r.advice||'';
+    document.getElementById('inWidth').value=r.width||'';
     pendingPhotos=(r.photos||[]).slice();
     pendingResultPhotos=(r.resultPhotos||[]).slice();
     renderPhotoPreviews();
   }else{
     document.getElementById('formTitle').textContent='新增记录';
-    ['inName','inMaterial','inShop','inChannel','inQty','inPrice','inAmount','inNote','inAdvice'].forEach(k=>document.getElementById(k).value='');
+    ['inName','inMaterial','inShop','inChannel','inQty','inPrice','inWidth','inAmount','inNote','inAdvice'].forEach(k=>document.getElementById(k).value='');
   }
   document.getElementById('formMask').classList.add('show');
   renderTplChips();renderTplPreview();
@@ -503,6 +556,32 @@ function renderTplPreview(){
     +'</svg>';
 }
 
+
+// ===== 款式放大预览 =====
+function openZoomTpl(){
+  if(!pendingPhotos[0]){toast('请先上传布料照片');return}
+  document.getElementById('zoomMask').classList.add('show');
+  renderZoomTplChips();renderZoomTpl();
+}
+function closeZoomTpl(){document.getElementById('zoomMask').classList.remove('show')}
+function renderZoomTplChips(){
+  document.getElementById('zoomTplRow').innerHTML=TPLS.map(t=>'<button type="button" class="tpl-chip '+(currentTpl===t.id?'on':'')+'" onclick="switchZoomTpl(\''+t.id+'\')">'+t.name+'</button>').join('');
+}
+function switchZoomTpl(id){currentTpl=id;renderZoomTplChips();renderZoomTpl();renderTplChips();renderTplPreview()}
+function renderZoomTpl(){
+  const box=document.getElementById('zoomBox');
+  const t=TPLS.find(x=>x.id===currentTpl)||TPLS[0];
+  const img=pendingPhotos[0];
+  box.innerHTML='<svg viewBox="0 0 160 200" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+    +'<defs><pattern id="fpZoom" patternUnits="userSpaceOnUse" x="0" y="0" width="90" height="90">'
+    +'<image xlink:href="'+img+'" href="'+img+'" x="0" y="0" width="180" height="180" preserveAspectRatio="xMidYMid slice"/>'
+    +'</pattern></defs>'
+    +'<path d="'+t.path+'" fill="url(#fpZoom)" stroke="#fff" stroke-width="2" stroke-linejoin="round" opacity="0.97"/>'
+    +t.detail
+    +'<text x="80" y="192" text-anchor="middle" font-size="11" fill="#fff">'+t.name+'（贴图示意，非真实版型）</text>'
+    +'</svg>';
+}
+
 // ===== 保存 / 删除 =====
 function saveRecord(){
   const name=document.getElementById('inName').value.trim();
@@ -518,7 +597,8 @@ function saveRecord(){
   if(!name&&!shop&&!note&&!qty&&pendingPhotos.length===0){toast('请至少填写名称、米数或照片');return}
   let date=todayStr();
   if(editingId){const old=records.find(r=>r.id===editingId);if(old&&old.date)date=old.date}
-  const data={id:editingId||uid(),name,material,shop,channel,date,quantity:qty,price,amount,note,advice,
+  const width=parseFloat(document.getElementById('inWidth').value)||0;
+  const data={id:editingId||uid(),name,material,shop,channel,width,date,quantity:qty,price,amount,note,advice,
     photos:pendingPhotos.slice(),resultPhotos:pendingResultPhotos.slice()};
   if(editingId){const idx=records.findIndex(r=>r.id===editingId);if(idx>=0)records[idx]=data}else{records.push(data)}
   save();closeForm();render();toast('已保存');
@@ -527,7 +607,7 @@ function delRecord(id){if(!confirm('确认删除这条记录？'))return;records
 
 // ===== 导出 / 导入 =====
 function exportJSON(){
-  const payload={app:'fabric-ledger',version:'v16',exportedAt:new Date().toISOString(),records};
+  const payload={app:'fabric-ledger',version:'v17',exportedAt:new Date().toISOString(),records};
   copyText(JSON.stringify(payload,null,2)).then(ok=>{
     if(ok)toast('已复制 '+records.length+' 条到剪贴板，去便签/微信粘贴保存');
     else{openImport();document.getElementById('importText').value=JSON.stringify(payload,null,2);toast('请手动长按文本框复制')}
@@ -568,7 +648,7 @@ function csvCell(v){
   return t;
 }
 function buildCSV(){
-  const headers=['日期','名称','材质','店铺','购买渠道','数量(米)','单价(元/米)','金额(元)','缝纫建议','备注','布料照片数','成品照片数'];
+  const headers=['日期','名称','材质','幅宽(cm)','店铺','购买渠道','数量(米)','单价(元/米)','金额(元)','缝纫建议','备注','布料照片数','成品照片数'];
   const rows=[headers];
   const sorted=records.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   sorted.forEach(r=>{rows.push([r.date||'',r.name||'',r.material||'',r.shop||'',r.channel||'',fmt(r.quantity),fmt(r.price),fmt(r.amount),r.advice||'',r.note||'',(r.photos||[]).length,(r.resultPhotos||[]).length])});
