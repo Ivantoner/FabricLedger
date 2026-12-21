@@ -1,0 +1,7 @@
+{
+  "version": "2.2.1",
+  "build": 221,
+  "url": "app.html",
+  "note": "修复+按钮点击无响应（JS语法错误），恢复拍照/相册/手动填写入口",
+  "force": false
+}
