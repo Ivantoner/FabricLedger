@@ -183,23 +183,24 @@ h1{font-size:16px;margin:0;flex:1}
       </datalist>
     </div>
 
-    <div class="form-item"><label>⑧ 备注</label><textarea id="inNote" placeholder="批次、手感、购买日期、特殊说明等"></textarea></div>
+    <div class="form-item"><label>⑧ 购买时间</label><input type="date" id="inBuyDate"></div>
+    <div class="form-item"><label>⑨ 备注</label><textarea id="inNote" placeholder="批次、手感、特殊说明等"></textarea></div>
 
     <div class="form-item">
-      <div class="advice-head"><label style="margin-bottom:0">⑨ 缝纫建议（适合做什么）</label>
+      <div class="advice-head"><label style="margin-bottom:0">⑩ 缝纫建议（适合做什么）</label>
         <button type="button" onclick="genAdvice()">✨ 智能建议</button></div>
       <textarea id="inAdvice" style="margin-top:4px" placeholder="点「智能建议」按材质+布料配色自动生成，可手动修改"></textarea>
     </div>
 
     <div class="form-item">
-      <label>⑩ 款式效果预览（用布料图自动贴图，仅供参考）</label>
+      <label>⑪ 款式效果预览（用布料图自动贴图，仅供参考）</label>
       <div class="tpl-row" id="tplRow"></div>
       <div class="tpl-preview" id="tplPreview"></div>
       <button type="button" class="tpl-zoom-btn" onclick="openZoomTpl()">🔍 放大预览款式</button>
     </div>
 
     <div class="form-item">
-      <label>⑪ 成品展示照片（做好后补拍）</label>
+      <label>⑫ 成品展示照片（做好后补拍）</label>
       <input type="file" id="inResultPhotos" accept="image/*" multiple style="font-size:12px">
       <div class="photo-preview" id="resultPrev"></div>
     </div>
@@ -282,6 +283,7 @@ function normalize(rec){
     material:rec.material||rec.caizhi||rec.fabric||'',
     shop:rec.shop||rec.seller||rec.store||rec.dianpu||'',
     channel:rec.channel||rec.qudao||rec.source||'',
+    buyDate:rec.buyDate||rec.buytime||rec.purchaseDate||'',
     date:rec.date||rec.time||rec.day||todayStr(),
     quantity:Number(rec.quantity??rec.meters??rec.miShu??rec.qty??rec.length)||0,
     price:Number(rec.price??rec.unitPrice??rec.danjia)||0,
@@ -371,6 +373,7 @@ function render(){
       +'<span>单价：'+fmt(r.price)+'</span>'
       +'<span>金额：<b>¥'+fmt(r.amount)+'</b></span>'
       +(r.channel?'<span>渠道：'+esc(r.channel)+'</span>':'')
+      +(r.buyDate?'<span>购买：'+esc(r.buyDate)+'</span>':'')
       +'</div></div></div>'
       +(moreImgs?'<div class="thumbs">'+moreImgs+'</div>':'')
       +(r.advice?'<div class="adv">✂️ '+esc(r.advice).replace(/\n/g,'<br>')+'</div>':'')
@@ -402,6 +405,7 @@ function openForm(id){
     document.getElementById('inMaterial').value=r.material||'';
     document.getElementById('inShop').value=r.shop||'';
     document.getElementById('inChannel').value=r.channel||'';
+    document.getElementById('inBuyDate').value=r.buyDate||'';
     document.getElementById('inQty').value=r.quantity||'';
     document.getElementById('inPrice').value=r.price||'';
     document.getElementById('inAmount').value=r.amount||'';
@@ -413,7 +417,7 @@ function openForm(id){
     renderPhotoPreviews();
   }else{
     document.getElementById('formTitle').textContent='新增记录';
-    ['inName','inMaterial','inShop','inChannel','inQty','inPrice','inWidth','inAmount','inNote','inAdvice'].forEach(k=>document.getElementById(k).value='');
+    ['inName','inMaterial','inShop','inChannel','inBuyDate','inQty','inPrice','inWidth','inAmount','inNote','inAdvice'].forEach(k=>document.getElementById(k).value='');
   }
   document.getElementById('formMask').classList.add('show');
   renderTplChips();renderTplPreview();
@@ -638,6 +642,7 @@ function saveRecord(){
   const material=document.getElementById('inMaterial').value.trim();
   const shop=document.getElementById('inShop').value.trim();
   const channel=document.getElementById('inChannel').value.trim();
+  const buyDate=document.getElementById('inBuyDate').value.trim();
   const qty=parseFloat(document.getElementById('inQty').value)||0;
   let price=parseFloat(document.getElementById('inPrice').value)||0;
   let amount=parseFloat(document.getElementById('inAmount').value);
@@ -650,7 +655,7 @@ function saveRecord(){
   let date=todayStr();
   if(editingId){const old=records.find(r=>r.id===editingId);if(old&&old.date)date=old.date}
   const width=parseFloat(document.getElementById('inWidth').value)||0;
-  const data={id:editingId||uid(),name,material,shop,channel,width,date,quantity:qty,price,amount,note,advice,
+  const data={id:editingId||uid(),name,material,shop,channel,buyDate,width,date,quantity:qty,price,amount,note,advice,
     photos:pendingPhotos.slice(),resultPhotos:pendingResultPhotos.slice()};
   if(editingId){const idx=records.findIndex(r=>r.id===editingId);if(idx>=0)records[idx]=data}else{records.push(data)}
   save();closeForm();render();toast('已保存');
@@ -700,10 +705,10 @@ function csvCell(v){
   return t;
 }
 function buildCSV(){
-  const headers=['日期','名称','材质','幅宽(cm)','卖家/店铺','购买渠道','数量(米)','单价(元/米)','金额(元)','缝纫建议','备注','布料照片数','成品照片数'];
+  const headers=['日期','名称','材质','幅宽(cm)','卖家/店铺','购买渠道','购买时间','数量(米)','单价(元/米)','金额(元)','缝纫建议','备注','布料照片数','成品照片数'];
   const rows=[headers];
   const sorted=records.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  sorted.forEach(r=>{rows.push([r.date||'',r.name||'',r.material||'',r.shop||'',r.channel||'',fmt(r.quantity),fmt(r.price),fmt(r.amount),r.advice||'',r.note||'',(r.photos||[]).length,(r.resultPhotos||[]).length])});
+  sorted.forEach(r=>{rows.push([r.date||'',r.name||'',r.material||'',r.shop||'',r.channel||'',r.buyDate||'',fmt(r.quantity),fmt(r.price),fmt(r.amount),r.advice||'',r.note||'',(r.photos||[]).length,(r.resultPhotos||[]).length])});
   return '\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
 }
 function exportCSV(){
