@@ -3,6 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="app-version" content="19">
+<script>
+/* 版本号防缓存：每次更新只改上面 content 的数字。
+   打开页面时若URL未带当前版本号，自动带?v=版本号重载，绕过WebView缓存，无需重打包APK。*/
+(function(){
+  var V = document.querySelector('meta[name="app-version"]').content;
+  var KEY = 'ledger_page_version';
+  try{
+    var params = new URLSearchParams(location.search);
+    var urlV = params.get('v');
+    if(urlV !== V){
+      localStorage.setItem(KEY, V);
+      var newUrl = location.pathname + '?v=' + V + (location.hash || '');
+      location.replace(newUrl);
+      return;
+    }
+    localStorage.setItem(KEY, V);
+  }catch(e){}
+})();
+</script>
 <title>布料台账</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -51,9 +71,6 @@ h1{font-size:16px;margin:0;flex:1}
 .photo-mask img{max-width:100%;max-height:86vh;border-radius:8px}
 .photo-mask .pm-close{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.15);color:#fff;border:none;width:38px;height:38px;border-radius:50%;font-size:20px}
 
-.card .actions{margin-top:8px;display:flex;gap:14px;font-size:12px}
-.card .actions button{background:none;border:none;color:#8b6b3f;padding:0 4px}
-.card .actions .del{color:#c44}
 .empty{text-align:center;color:#999;padding:40px 0;font-size:13px}
 .mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
 .mask.show{display:flex}
@@ -98,6 +115,49 @@ h1{font-size:16px;margin:0;flex:1}
 .tpl-preview{margin-top:8px;text-align:center;background:#faf7f1;border-radius:10px;padding:8px}
 .tpl-preview svg{width:170px;height:210px}
 .tpl-empty{color:#aaa;font-size:12px;padding:30px 0}
+
+/* ===== 左滑操作 + 只读详情页（新增） ===== */
+.swipe-row{position:relative;margin-bottom:10px;border-radius:12px;overflow:hidden}
+.swipe-actions{position:absolute;top:0;right:0;bottom:0;display:flex}
+.swipe-actions .sw-btn{width:74px;border:none;color:#fff;font-size:12.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.swipe-actions .sw-edit{background:#8b6b3f}
+.swipe-actions .sw-del{background:#c45757}
+.swipe-card{position:relative;background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.05);transition:transform .22s ease;touch-action:pan-y;z-index:2}
+.swipe-card.dragging{transition:none}
+.swipe-card .card{padding:0;box-shadow:none;margin:0;border-radius:0}
+/* 列表提示条 */
+.list-hint{font-size:11.5px;color:#a89a85;margin:0 14px 8px;line-height:1.5}
+/* 详情页 */
+.detail-page{position:fixed;inset:0;background:#f5f3ee;z-index:45;display:none;flex-direction:column}
+.detail-page.show{display:flex}
+.detail-top{position:sticky;top:0;background:#fff;border-bottom:1px solid #e8e0d3;padding:12px 14px;display:flex;align-items:center;z-index:5}
+.detail-top .dt-back{border:none;background:none;color:#8b6b3f;font-size:15px;padding:4px 8px 4px 0}
+.detail-top .dt-title{font-size:15px;font-weight:700;flex:1;text-align:center}
+.detail-top .dt-spacer{width:56px}
+.detail-scroll{flex:1;overflow-y:auto;padding:12px 12px 60px;-webkit-overflow-scrolling:touch}
+.d-hero{background:#fff;border-radius:14px;padding:12px;box-shadow:0 1px 4px rgba(0,0,0,.05);margin-bottom:12px}
+.d-imgs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.d-imgs img{width:120px;height:120px;object-fit:cover;border-radius:10px;flex:none;border:1px solid #eee}
+.d-imgs .d-noimg{width:100%;height:120px;background:#f3ece0;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:13px}
+.d-name{font-size:17px;font-weight:700;margin:10px 2px 6px;line-height:1.4}
+.d-shopchip{display:inline-block;font-size:11px;color:#6b4a22;background:#f3ece0;padding:2px 9px;border-radius:11px;margin-left:6px}
+.d-sec{background:#fff;border-radius:14px;padding:13px 14px;box-shadow:0 1px 4px rgba(0,0,0,.05);margin-bottom:12px}
+.d-sec h4{font-size:13px;color:#8b6b3f;margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.d-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.d-gi{background:#faf7f1;border-radius:9px;padding:8px 10px}
+.d-gi .k{font-size:11px;color:#9a8a74}
+.d-gi .v{font-size:13.5px;font-weight:600;margin-top:2px;word-break:break-all}
+.d-gi.full{grid-column:1 / span 2}
+.sew-card .sew-badge{display:inline-block;font-size:11px;color:#fff;background:#8b6b3f;padding:2px 10px;border-radius:11px;margin-bottom:8px}
+.sew-params{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.sew-tip{font-size:12.5px;color:#6b5a45;line-height:1.7;background:#fdf6e8;border-left:3px solid #d9b866;padding:7px 10px;border-radius:0 7px 7px 0;white-space:pre-wrap;word-break:break-all}
+.sew-alts{margin-top:8px}
+.sew-alt{display:flex;gap:8px;font-size:12.5px;color:#5c534a;line-height:1.6;padding:4px 0}
+.d-block-text{font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-all;color:#4a3520}
+.d-result-imgs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.d-result-imgs img{width:96px;height:96px;object-fit:cover;border-radius:9px;flex:none;border:1px solid #eee}
+.d-empty-sew{font-size:12.5px;color:#8a7a63;line-height:1.7;background:#faf7f1;border-radius:9px;padding:9px 11px}
+
 </style>
 </head>
 <body>
@@ -139,6 +199,7 @@ h1{font-size:16px;margin:0;flex:1}
   <button onclick="clearSel()">清空</button>
 </div>
 
+<div class="list-hint">单击卡片查看详情 · 左滑卡片可显示「编辑 / 删除」</div>
 <div class="list" id="list"></div>
 <div class="empty" id="empty" style="display:none">暂无记录，点右下角 ＋ 添加第一条吧</div>
 
@@ -167,9 +228,13 @@ h1{font-size:16px;margin:0;flex:1}
     <div class="form-item"><label>⑤ 材质</label>
       <input id="inMaterial" list="matList" placeholder="如：棉麻 / 雪纺 / 牛仔 / 真丝">
       <datalist id="matList">
-        <option value="纯棉"><option value="棉麻混纺"><option value="亚麻"><option value="真丝"><option value="雪纺">
-        <option value="涤纶"><option value="牛仔布"><option value="针织"><option value="灯芯绒"><option value="羊毛呢">
-        <option value="绒布"><option value="蕾丝"><option value="网纱"><option value="丝绸"><option value="混纺">
+        <option value="纯棉磨毛"><option value="纯棉"><option value="水洗棉"><option value="双层纱"><option value="府绸">
+        <option value="竹节棉"><option value="老粗布"><option value="泡泡纱"><option value="亚麻"><option value="棉麻混纺">
+        <option value="人棉/粘胶"><option value="莫代尔"><option value="天丝/莱赛尔"><option value="针织"><option value="罗纹">
+        <option value="摇粒绒"><option value="珊瑚绒/法兰绒"><option value="天鹅绒/丝绒"><option value="平绒"><option value="灯芯绒">
+        <option value="牛仔布"><option value="纱卡"><option value="TR涤粘混纺"><option value="毛呢/羊绒"><option value="贡缎">
+        <option value="真丝/丝绸"><option value="雪纺/乔其纱"><option value="织锦缎"><option value="罗缎"><option value="蕾丝">
+        <option value="网纱/欧根纱"><option value="涤纶"><option value="混纺">
       </datalist>
     </div>
 
@@ -241,6 +306,17 @@ h1{font-size:16px;margin:0;flex:1}
   <img id="photoBig" src="">
 </div>
 
+
+
+<!-- 只读详情页 -->
+<div class="detail-page" id="detailPage">
+  <div class="detail-top">
+    <button class="dt-back" onclick="closeDetail()">‹ 返回列表</button>
+    <div class="dt-title">布料详情</div>
+    <div class="dt-spacer"></div>
+  </div>
+  <div class="detail-scroll" id="detailScroll"></div>
+</div>
 
 <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none">
 <div class="as-mask" id="asMask" onclick="closeActionSheet()"></div>
@@ -342,6 +418,7 @@ function refreshOptions(){
 
 function render(){
   refreshOptions();
+  collapseAllRows();
   const list=getFiltered();
   const wrap=document.getElementById('list'),empty=document.getElementById('empty');
   if(records.length===0){wrap.innerHTML='';empty.style.display='block'}else{empty.style.display='none'}
@@ -356,11 +433,17 @@ function render(){
   list.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.id||'').localeCompare(a.id||''));
   wrap.innerHTML=list.map(r=>{
     const checked=selected.has(r.id)?'checked':'';
-    const mainImg=(r.photos&&r.photos[0])?('<img class="card-thumb" src="'+r.photos[0]+'" onclick="viewPhoto(this.src)">'):'<div class="card-thumb" style="background:#f3ece0;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:11px">无图</div>';
-    const moreImgs=(r.photos||[]).slice(1).map(p=>'<img src="'+p+'" onclick="viewPhoto(this.src)">').join('');
-    const resImgs=(r.resultPhotos||[]).map(p=>'<img src="'+p+'" onclick="viewPhoto(this.src)">').join('');
-    return '<div class="card">'
-      +'<div class="card-head"><input type="checkbox" class="checkbox" '+checked+' onchange="toggleSel(\''+r.id+'\',this.checked)">'
+    const mainImg=(r.photos&&r.photos[0])?('<img class="card-thumb" src="'+r.photos[0]+'" onclick="event.stopPropagation();viewPhoto(this.src)">'):'<div class="card-thumb" style="background:#f3ece0;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:11px">无图</div>';
+    const moreImgs=(r.photos||[]).slice(1).map(p=>'<img src="'+p+'" onclick="event.stopPropagation();viewPhoto(this.src)">').join('');
+    const resImgs=(r.resultPhotos||[]).map(p=>'<img src="'+p+'" onclick="event.stopPropagation();viewPhoto(this.src)">').join('');
+    return '<div class="swipe-row" data-id="'+r.id+'">'
+      +'<div class="swipe-actions">'
+      +'<button class="sw-btn sw-edit" onclick="event.stopPropagation();rowEdit(\''+r.id+'\')">✏️<span>编辑</span></button>'
+      +'<button class="sw-btn sw-del" onclick="event.stopPropagation();rowDel(\''+r.id+'\')">🗑<span>删除</span></button>'
+      +'</div>'
+      +'<div class="swipe-card">'
+      +'<div class="card">'
+      +'<div class="card-head"><input type="checkbox" class="checkbox" '+checked+' onclick="event.stopPropagation()" onchange="toggleSel(\''+r.id+'\',this.checked)">'
       +'<span class="date">'+esc(r.date)+'</span></div>'
       +'<div class="card-main">'
       +mainImg
@@ -379,9 +462,11 @@ function render(){
       +(r.advice?'<div class="adv">✂️ '+esc(r.advice).replace(/\n/g,'<br>')+'</div>':'')
       +(r.note?'<div class="note">📝 '+esc(r.note)+'</div>':'')
       +(resImgs?'<div class="thumbs result-thumbs"><span class="label">成品：</span>'+resImgs+'</div>':'')
-      +'<div class="actions"><button onclick="openForm(\''+r.id+'\')">编辑</button><button class="del" onclick="delRecord(\''+r.id+'\')">删除</button></div>'
+      +'</div>'
+      +'</div>'
       +'</div>';
   }).join('');
+  bindAllSwipe();
 }
 function viewPhoto(src){document.getElementById('photoBig').src=src;document.getElementById('photoMask').classList.add('show')}
 function closePhoto(){document.getElementById('photoMask').classList.remove('show');document.getElementById('photoBig').src=''}
@@ -395,6 +480,7 @@ document.addEventListener('click',()=>document.getElementById('moreMenu').classL
 function doMore(fn){document.getElementById('moreMenu').classList.remove('show');setTimeout(()=>window[fn](false),60)}
 
 function openForm(id){
+  closeDetail();
   editingId=id||null;pendingPhotos=[];pendingResultPhotos=[];
   document.getElementById('photoPrev').innerHTML='';
   document.getElementById('resultPrev').innerHTML='';
@@ -660,7 +746,191 @@ function saveRecord(){
   if(editingId){const idx=records.findIndex(r=>r.id===editingId);if(idx>=0)records[idx]=data}else{records.push(data)}
   save();closeForm();render();toast('已保存');
 }
-function delRecord(id){if(!confirm('确认删除这条记录？'))return;records=records.filter(r=>r.id!==id);selected.delete(id);save();render();toast('已删除')}
+
+/* ============================================================
+ * 左滑操作 / 只读详情页 / 缝纫参数规则库（新增）
+ * ============================================================ */
+const SEW_RULES=[
+ {keys:['磨毛','纯棉磨毛','全棉磨毛'],name:'全棉 / 磨毛',needle:'#11 / #14 圆头针',stitch:'2.2 ~ 2.5 mm',foot:'普通平压脚',thread:'402 全棉/涤纶线',tip:'磨毛布厚度适中，直线平缝走线平整；起针、回针处倒针加固，绒面朝下送布，防止上下层错位。',alts:['领口 / 袖窿：三线包缝，防止掉绒散边','下摆 / 袖口：窄卷边压脚，折边约 0.6cm 走线顺直','明线装饰（可选）：领口、门襟双道明线增加立体感']},
+ {keys:['针织','弹力布','罗纹','莫代尔','汗布','T恤布'],name:'针织 / 弹力布',needle:'#11 / #14 圆头针（防勾丝）',stitch:'2.5 ~ 3.0 mm',foot:'针织压脚（或调低送布牙）',thread:'402 涤纶线 / 弹力线',tip:'针织有弹性，普通直线缝洗后易断线裂口；用弹性线迹或细曲折缝，送布别拉扯，让布料自然走，避免拉长变形。',alts:['领口 / 袖口：三线包缝，保留弹性不绷住','下摆：双针绷缝线迹，拉伸不断线','罗纹拼接：同色弹力线，接口松量均匀']},
+ {keys:['牛仔','帆布','厚帆布','斜纹厚布'],name:'牛仔 / 厚帆布',needle:'#16 / #18 粗针',stitch:'3.0 ~ 3.5 mm',foot:'厚料压脚 / 牛仔压脚',thread:'202 粗涤纶线 / 牛仔线',tip:'布料厚重，多层叠合处放慢送布、必要时手转轮过厚；粗针粗线才扎得透，针距放粗，起倒针多回几针加固。',alts:['口袋 / 门襟：双道明线，针距均匀更挺括','转角 / 接缝：打枣或倒针加固，承重部位多缝一道','裤脚卷边：宽折边 + 粗线明线收边']},
+ {keys:['雪纺','乔其纱','薄纱'],name:'雪纺 / 薄纱',needle:'#7 / #9 细针',stitch:'1.8 ~ 2.0 mm',foot:'薄料压脚 / 垫纸辅助',thread:'细丝线 / 602 细线',tip:'雪纺轻薄易滑移、易抽丝；缝前可垫一张薄纸一起车，缝完撕掉；细针细线避免扎出大洞，送布轻推勿拉。',alts:['边缘：细三线包缝或密拷，防止抽丝','下摆：卷边压脚做 0.3cm 窄边，轻盈不坠','领口：同色斜纹包边条，遮盖毛边']},
+ {keys:['亚麻','麻料','纯麻'],name:'亚麻 / 麻料',needle:'#11 / #14 针',stitch:'2.5 ~ 3.0 mm',foot:'普通平压脚',thread:'402 全棉/涤纶线',tip:'麻料硬挺易起皱、边缘易散；缝前喷水熨烫预缩，接缝处先锁边；走线稍松，避免拉扯出斜纹。',alts:['所有毛边：先包缝再拼缝，防止麻线散开','下摆：宽折边熨平后再车，不易卷翘','明线装饰：麻料适合粗明线，肌理感强']},
+ {keys:['真丝','丝绸','缎面','缎','塔夫'],name:'丝绸 / 缎面',needle:'#9 / #11 细针',stitch:'1.8 ~ 2.0 mm',foot:'真丝压脚 / 滚珠压脚',thread:'细丝线 / 真丝专用线',tip:'缎面光滑易滑移、压脚易留压痕；用滚珠或特氟龙压脚，垫纸辅助，针距细密，忌反复拆线留针孔。',alts:['边缘：斜纹真丝包边，遮盖毛边不显针脚','下摆：手缝暗缲，正面几乎无线迹','少做明线：缎面以无痕为主']},
+ {keys:['摇粒绒','抓绒','摇粒'],name:'摇粒绒 / 抓绒',needle:'#14 圆头针',stitch:'2.5 ~ 3.0 mm',foot:'普通平压脚 / 绒面压脚',thread:'402 涤纶线（抗起球）',tip:'抓绒蓬松易倒毛、易起静电；送布放慢、轻推勿拉，避免绒面被压脚压扁；多层处手转轮过厚，缝后抖散绒面。',alts:['边缘：三线包缝收住绒面，防止掉绒','领口 / 下摆：折边稍宽，绒面朝内，车线避开毛簇','拉链安装：两侧加衬布，防止绒面咬合不住']},
+ {keys:['珊瑚绒','法兰绒','法莱绒'],name:'珊瑚绒 / 法兰绒',needle:'#14 圆头针',stitch:'2.3 ~ 2.8 mm',foot:'普通平压脚',thread:'402 涤纶线',tip:'短绒细密柔软、面料偏厚软；绒面方向一致，顺毛送布；压脚压力调小避免压出绒痕，起倒针加固。',alts:['四周：包缝收边，防止短绒脱落','下摆 / 袖口：宽折边熨软后再车，线迹平直','收口：同色包边条盖住毛边更整洁']},
+ {keys:['灯芯绒','条绒','坑条'],name:'灯芯绒',needle:'#14 / #16 针',stitch:'2.5 ~ 3.0 mm',foot:'普通平压脚 / 灯芯绒压脚',thread:'402 涤纶线 / 全棉线',tip:'有竖向条绒凹槽，拼缝必须顺条对齐；压脚走在条上别卡进凹槽，倒针加固，厚处手转轮过。',alts:['接缝：两片条绒对齐再拼，避免条路错位','口袋 / 贴袋：条纹与衣身同向更协调','明线装饰：沿条绒车明线，立体感强']},
+ {keys:['水洗棉'],name:'水洗棉',needle:'#11 / #14 针',stitch:'2.2 ~ 2.5 mm',foot:'普通平压脚',thread:'402 全棉/涤纶线',tip:'水洗棉已做预缩、手感柔软；仍建议缝前轻熨，走线平整，针距适中，适合贴身家居服。',alts:['领口 / 袖窿：三线包缝，边缘干净','下摆：窄卷边，走线顺直不扭','明线装饰：同色或对比色明线，休闲感强']},
+ {keys:['泡泡纱'],name:'泡泡纱',needle:'#9 / #11 细针',stitch:'1.8 ~ 2.2 mm',foot:'薄料压脚 / 轻压脚',thread:'602 细线 / 细丝线',tip:'表面有起皱肌理，忌重压熨烫；压脚压力调小，别把泡泡压平，送布轻推保持肌理。',alts:['边缘：细三线包缝，防止散边','下摆：窄卷边收边，保留蓬松感','少做明线：避免压平泡泡肌理，以无痕为主']},
+ {keys:['棉麻','棉麻混纺'],name:'棉麻混纺',needle:'#11 / #14 针',stitch:'2.3 ~ 2.8 mm',foot:'普通平压脚',thread:'402 全棉/涤纶线',tip:'比纯麻柔软、比纯棉挺括，边缘仍易散；缝前轻熨，接缝先锁边，走线放松，避免斜拉变形。',alts:['毛边：先包缝再拼缝，防止麻丝散开','下摆：折边熨平后车，不易卷翘','明线装饰：粗明线突出麻棉肌理，适合休闲款']},
+ {keys:['双层纱','双层纱布','纱布'],name:'双层纱',needle:'#9 / #11 细针',stitch:'2.0 ~ 2.3 mm',foot:'薄料压脚 / 轻压脚',thread:'602 细棉线 / 402 全棉线',tip:'轻薄柔软、两层间易错位、洗后易缩；缝前先预缩熨平，两层对齐别拉扯，压脚压力调小，针距细密，适合婴童贴身衣物。',alts:['边缘：细三线包缝，防止纱线散开','下摆：窄卷边收边，柔软不硌皮肤','收口：纯棉包边条盖住毛边，宝宝款更安全']},
+ {keys:['贡缎','棉缎'],name:'贡缎（棉缎）',needle:'#9 / #11 细针',stitch:'2.0 ~ 2.3 mm',foot:'滚珠压脚 / 特氟龙压脚',thread:'细棉线 / 402 全棉线',tip:'缎纹组织棉，表面光滑有光泽、易留压痕和针孔；用滚珠或特氟龙压脚减少摩擦，针距细密，忌反复拆线，反面垫纸防滑移。',alts:['边缘：同色斜纹包边，遮盖毛边不显针脚','下摆：手缝暗缲，正面保持缎面光泽','少做明线：明线易破坏光泽，以无痕为主']},
+ {keys:['罗缎'],name:'罗缎',needle:'#11 / #14 针',stitch:'2.3 ~ 2.8 mm',foot:'普通平压脚',thread:'402 涤纶线 / 全棉线',tip:'有横向罗纹条、挺括带微弹，拼缝要顺条对齐；压脚沿条走，避免卡进凹槽，走线平直，起倒针加固。',alts:['接缝：两片罗纹对齐再拼，条路不歪','口袋 / 贴袋：罗纹方向与衣身一致','明线装饰：沿罗纹车明线，挺括有质感']},
+ {keys:['织锦缎','织锦'],name:'织锦缎',needle:'#9 / #11 细针',stitch:'1.8 ~ 2.2 mm',foot:'滚珠压脚 / 特氟龙压脚',thread:'丝线 / 602 细线',tip:'提花厚重华丽、表面光滑易滑移、花纹处易抽丝；缝前垫薄纸一起车，滚珠压脚防打滑，针距细密，避开花纹中心走线，忌反复拆线留痕。',alts:['边缘：斜纹包边条收边，遮盖毛边保护花纹','接缝：沿花纹间隙走线，不破坏图案','避免明线：明线会割裂提花，以无痕为主']},
+ {keys:['纱卡'],name:'纱卡（纯棉斜纹）',needle:'#11 / #14 针',stitch:'2.3 ~ 2.8 mm',foot:'普通平压脚',thread:'402 全棉/涤纶线',tip:'纯棉斜纹布，比帆布薄、比平纹结实，斜纹清晰；拼缝顺斜纹方向对齐，走线平直，边缘易散需先锁边，适合外套、裤装、口袋布。',alts:['毛边：先包缝再拼缝，防止斜纹纱线散开','口袋 / 贴袋：斜纹与衣身同向更协调','明线装饰：粗明线沿斜纹走，工装感强']},
+ {keys:['TR','涤粘','tr'],name:'TR（涤粘混纺）',needle:'#11 / #14 针',stitch:'2.2 ~ 2.5 mm',foot:'普通平压脚 / 滚珠压脚',thread:'402 涤纶线',tip:'涤纶+粘胶混纺，挺括垂坠、带微光泽、易熨烫；表面略滑，送布轻推勿拉，熨烫垫布防极光发亮，针距适中，适合西装、职业装、裤裙。',alts:['毛边：三线包缝收边，防止散边','接缝：缝后熨烫分缝，保持挺括不鼓包','明线缉缝：西装明线需均匀，体现垂坠版型']},
+ {keys:['府绸','平纹细布','细布'],name:'府绸 / 平纹细布',needle:'#11 针',stitch:'2.0 ~ 2.3 mm',foot:'普通平压脚',thread:'402 全棉线',tip:'细密平滑、手感轻薄，走线要平直；易皱，缝后轻熨，边缘先锁边，适合衬衫、内衣、宝宝衣物。',alts:['边缘：细三线包缝，防止散边','下摆：窄卷边收边，整洁不厚','明线：细明线沿门襟走，精致清爽']},
+ {keys:['竹节棉'],name:'竹节棉',needle:'#11 / #14 针',stitch:'2.3 ~ 2.6 mm',foot:'普通平压脚',thread:'402 全棉/涤纶线',tip:'竹节纹理粗细不均、略有弹性，送布平稳别拉扯，避免纹理被拉长变形；先锁边，走线放松。',alts:['边缘：三线包缝，防止纱线散开','下摆：折边熨平后车，竹节不扭曲','少做明线：保留竹节自然肌理']},
+ {keys:['老粗布','土布','粗布'],name:'老粗布 / 土布',needle:'#14 / #16 针',stitch:'2.8 ~ 3.2 mm',foot:'厚料压脚',thread:'402 / 202 粗棉线',tip:'粗纱厚实粗糙、层数多，放慢送布，厚处手转轮过；粗线多回倒针加固，适合床品、抱枕、袋物。',alts:['毛边：包缝收边，粗纱易散','拐角：倒针打枣，承重更牢','粗明线：对比色粗明线突出手工感']},
+ {keys:['人棉','粘胶','人造棉'],name:'人棉 / 粘胶',needle:'#9 / #11 针',stitch:'2.0 ~ 2.3 mm',foot:'普通 / 滚珠压脚',thread:'402 涤纶线',tip:'顺滑垂坠、易滑移、洗后缩水；缝前先预缩，送布轻推勿拉，接缝先锁边，忌拉扯变形。',alts:['边缘：三线包缝，防止散边','下摆：折边熨平，垂坠不扭','少做明线：保持垂顺，明线易显歪']},
+ {keys:['天丝','莱赛尔','lyocell','Tencel'],name:'天丝 / 莱赛尔',needle:'#11 针',stitch:'2.2 ~ 2.5 mm',foot:'普通 / 滚珠压脚',thread:'402 全棉/涤纶线',tip:'顺滑垂坠、湿态强度低，务必干态缝制；反面垫纸防滑移，接缝先锁边，走线平直。',alts:['边缘：三线包缝，防止散边','接缝：缝后轻熨分缝，保持垂顺','明线：细明线突出垂坠质感']},
+ {keys:['天鹅绒','丝绒','绒布'],name:'天鹅绒 / 丝绒',needle:'#11 / #14 圆头针',stitch:'2.0 ~ 2.3 mm',foot:'丝绒压脚 / 顺毛压脚',thread:'丝线 / 402 涤纶线',tip:'忌倒毛和压痕，顺毛裁剪、顺毛送布；垫纸一起车，不能重压熨烫，忌反复拆线留印。',alts:['接缝：缝份倒向一侧，保持绒面顺光','边缘：包边条收边，避免绒面露毛','避免明线：明线会压塌绒面，以无痕为主']},
+ {keys:['平绒'],name:'平绒',needle:'#14 针',stitch:'2.3 ~ 2.6 mm',foot:'普通平压脚',thread:'402 涤纶线',tip:'短绒直立、易被压塌；顺毛送布，压脚压力调小，缝后轻刷绒面复原，别重压。',alts:['边缘：包缝收住短绒','接缝：顺向倒缝份','成品：轻刷绒面恢复立绒']},
+ {keys:['毛呢','羊毛呢','呢子','羊绒','大衣呢'],name:'毛呢 / 羊绒',needle:'#14 / #16 针',stitch:'2.8 ~ 3.2 mm',foot:'厚料 / 呢料压脚',thread:'402 全棉线 / 羊毛线',tip:'呢料厚重有绒面，缝前垫衬、边走边托住布料；缝份大一些，接缝先劈缝再烫，忌反复拆线留洞。',alts:['边缘：包边或牵条，防止脱绒散边','下摆 / 挂面：手针缭缝，正面无痕','扣眼：锁扣眼要加固，位置先定位']},
+ {keys:['蕾丝'],name:'蕾丝',needle:'#9 / #11 细针',stitch:'1.8 ~ 2.2 mm',foot:'薄料压脚 / 珠针固定',thread:'细线 / 丝线',tip:'网眼易勾丝、易拉扯变形；用珠针定位别用大头针深扎，送布极轻，走在网眼骨架线上。',alts:['拼接：加薄衬或镶边承托','边缘：波浪边自然收边，不必锁边','避免拉扯：缝前先整烫定型']},
+ {keys:['网纱','欧根纱','薄纱'],name:'网纱 / 欧根纱',needle:'#7 / #9 细针',stitch:'1.8 ~ 2.0 mm',foot:'薄料压脚',thread:'细线 / 尼龙线',tip:'硬挺透明、边缘易卷，缝时垫薄纸，缝完撕掉；针距细密，转角放慢。',alts:['边缘：密拷或包边条收边','拼接：加里布承托，避免透肤','定型：先熨烫定型再裁剪']}
+];
+
+function matchSewRule(mat){
+  const m=String(mat||'').trim();
+  if(!m) return null;
+  let best=null,bestScore=0;
+  SEW_RULES.forEach(rule=>{
+    for(const k of rule.keys){
+      if(!k) continue;
+      if(m.toLowerCase().includes(k.toLowerCase())){
+        const score=k.length;
+        if(score>bestScore){bestScore=score;best=rule}
+      }
+    }
+  });
+  return best;
+}
+
+/* ---- 左滑手势 ---- */
+const SWIPE_OPEN=160;
+let openRow=null;
+function bindAllSwipe(){
+  document.querySelectorAll('.swipe-row').forEach(row=>{
+    const card=row.querySelector('.swipe-card');
+    let startX=0,startY=0,dx=0,opened=false,moved=false;
+    let skipGesture=false;
+    card.addEventListener('touchstart',e=>{
+      if(e.target.closest('input[type=checkbox],img,.swipe-actions')){skipGesture=true;return}
+      skipGesture=false;
+      startX=e.touches[0].clientX;startY=e.touches[0].clientY;
+      dx=opened?-SWIPE_OPEN:0;moved=false;
+      card.classList.add('dragging');
+    },{passive:true});
+    card.addEventListener('touchmove',e=>{
+      if(skipGesture) return;
+      const tx=e.touches[0].clientX-startX;
+      const ty=e.touches[0].clientY-startY;
+      if(Math.abs(tx)>8||Math.abs(ty)>8) moved=true;
+      let next=dx+tx;
+      next=Math.max(-SWIPE_OPEN,Math.min(0,next));
+      card.style.transform='translateX('+next+'px)';
+    },{passive:true});
+    card.addEventListener('touchend',e=>{
+      if(skipGesture){skipGesture=false;return}
+      card.classList.remove('dragging');
+      const tx=e.changedTouches[0].clientX-startX;
+      if(tx < -SWIPE_OPEN/2){
+        opened=true;card.style.transform='translateX('+(-SWIPE_OPEN)+'px)';
+        if(openRow&&openRow!==row) collapseRow(openRow);
+        openRow=row;
+      }else{
+        opened=false;card.style.transform='translateX(0)';
+        if(openRow===row) openRow=null;
+      }
+      if(!moved) openDetail(row.dataset.id);
+    });
+    // 鼠标端（调试用）
+    card.addEventListener('click',e=>{
+      if(e.target.closest('input[type=checkbox],img,.swipe-actions')) return;
+      if(card.dataset.dragged==='1'){card.dataset.dragged='';return}
+      if(!opened) openDetail(row.dataset.id);
+    });
+    let mdX=0,movedM=false;
+    card.addEventListener('mousedown',e=>{mdX=e.clientX;movedM=false;card.dataset.dragged=''});
+    card.addEventListener('mousemove',e=>{if(e.buttons===1){if(Math.abs(e.clientX-mdX)>6)movedM=true}});
+    card.addEventListener('mouseup',e=>{if(movedM){card.dataset.dragged='1'}});
+  });
+}
+function collapseRow(row){
+  const card=row.querySelector('.swipe-card');
+  if(card) card.style.transform='translateX(0)';
+}
+function collapseAllRows(){
+  document.querySelectorAll('.swipe-card').forEach(c=>c.style.transform='translateX(0)');
+  openRow=null;
+}
+function rowEdit(id){ closeDetail(); collapseAllRows(); openForm(id); }
+function rowDel(id){
+  collapseAllRows();
+  const r=records.find(x=>x.id===id);
+  if(!r) return;
+  if(confirm('确认删除「'+(r.name||'该记录')+'」？此操作不可恢复。')) delRecord(id);
+}
+
+/* ---- 只读详情页 ---- */
+let detailId=null;
+function openDetail(id){
+  detailId=id;
+  const r=records.find(x=>x.id===id);
+  if(!r) return;
+  collapseAllRows();
+  const scroll=document.getElementById('detailScroll');
+  const photos=(r.photos||[]);
+  const resImgs=(r.resultPhotos||[]);
+  const rule=matchSewRule(r.material);
+  let html='';
+  // 图片 + 名称
+  html+='<div class="d-hero">';
+  html+='<div class="d-imgs">'+(photos.length?photos.map(p=>'<img src="'+p+'" onclick="viewPhoto(this.src)">').join(''):'<div class="d-noimg">暂无布料照片</div>')+'</div>';
+  html+='<div class="d-name">'+esc(r.name||'未命名布料')+(r.shop?'<span class="d-shopchip">'+esc(r.shop)+'</span>':'')+'</div>';
+  html+='</div>';
+  // 基础信息
+  html+='<div class="d-sec"><h4>📋 基本信息</h4><div class="d-grid">';
+  html+=gi('材质', r.material||'—');
+  html+=gi('数量', fmt(r.quantity)+' 米');
+  html+=gi('单价', '¥'+fmt(r.price)+' /米');
+  html+=gi('金额', '¥'+fmt(r.amount));
+  html+=gi('幅宽', r.width?fmt(r.width)+' cm':'—');
+  html+=gi('购买日期', r.buyDate||'—');
+  html+=gi('渠道', r.channel||'—');
+  html+=gi('记录日期', r.date||'—');
+  html+='</div></div>';
+  // 缝纫参数
+  html+='<div class="d-sec sew-card"><h4>🧵 缝纫参数建议</h4>';
+  if(rule){
+    html+='<span class="sew-badge">'+esc(rule.name)+'</span>';
+    html+='<div class="sew-params">';
+    html+=sewParam('推荐针号', rule.needle);
+    html+=sewParam('针距', rule.stitch);
+    html+=sewParam('压脚', rule.foot);
+    html+=sewParam('缝线', rule.thread);
+    html+='</div>';
+    html+='<div class="sew-tip">'+esc(rule.tip)+'</div>';
+    html+='<div class="sew-alts">'+rule.alts.map(a=>'<div class="sew-alt">• '+esc(a)+'</div>').join('')+'</div>';
+  }else{
+    html+='<div class="d-empty-sew">当前材质「'+esc(r.material||'未填写')+'」未匹配到专用参数，可先按通用平缝：#11~#14 针、针距 2.2~2.8mm、普通平压脚、402 线试缝小样；或在编辑页补充更具体的材质名（如“雪纺”“灯芯绒”“TR”）。</div>';
+  }
+  html+='</div>';
+  // 智能建议原文
+  if(r.advice){
+    html+='<div class="d-sec"><h4>✂️ 智能缝纫建议</h4><div class="d-block-text">'+esc(r.advice).replace(/\n/g,'<br>')+'</div></div>';
+  }
+  // 备注
+  if(r.note){
+    html+='<div class="d-sec"><h4>📝 备注</h4><div class="d-block-text">'+esc(r.note)+'</div></div>';
+  }
+  // 成品照
+  if(resImgs.length){
+    html+='<div class="d-sec"><h4>🧶 成品展示（'+resImgs.length+'张）</h4><div class="d-result-imgs">'+resImgs.map(p=>'<img src="'+p+'" onclick="viewPhoto(this.src)">').join('')+'</div></div>';
+  }
+  scroll.innerHTML=html;
+  scroll.scrollTop=0;
+  document.getElementById('detailPage').classList.add('show');
+}
+function gi(k,v){return '<div class="d-gi"><div class="k">'+k+'</div><div class="v">'+(v||'—')+'</div></div>'}
+function sewParam(k,v){return '<div class="d-gi"><div class="k">'+k+'</div><div class="v">'+esc(v)+'</div></div>'}
+function closeDetail(){
+  document.getElementById('detailPage').classList.remove('show');
+  detailId=null;
+}
+
+function delRecord(id){records=records.filter(r=>r.id!==id);selected.delete(id);save();render();toast('已删除')}
 
 // ===== 导出 / 导入 =====
 function exportJSON(){
