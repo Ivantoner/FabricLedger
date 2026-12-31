@@ -23,6 +23,77 @@
   }catch(e){}
 })();
 </script>
+<script>
+/* ===== 自包含 OTA 更新检查（修复反复弹窗）=====
+   本地已确认版本写入 localStorage；只有服务器 build > 本地已确认 build 才提示。
+   点「立即更新」后立即记录当前 build，下次启动比对一致则不再弹窗。 */
+(function(){
+  var CUR_BUILD = 223;          // 每次发版 +1，与 version.json 的 build 保持一致
+  var SAVE_KEY  = 'ledger_ota_build';
+  var LIST_URL  = 'version.json?v=' + Date.now();
+
+  function readLocalBuild(){
+    try{ return parseInt(localStorage.getItem(SAVE_KEY) || '0', 10) || 0; }catch(e){ return 0; }
+  }
+  function saveLocalBuild(b){
+    try{ localStorage.setItem(SAVE_KEY, String(b)); }catch(e){}
+  }
+
+  function showUpdateDialog(serverVer, serverBuild, note, force){
+    var mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;';
+    var box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:14px;width:100%;max-width:380px;padding:18px 16px;box-shadow:0 8px 28px rgba(0,0,0,.2);';
+    var noteHtml = note ? note.replace(/</g,'&lt;').replace(/\n/g,'<br>') : '优化体验，修复问题';
+    box.innerHTML =
+      '<h3 style="margin:0 0 10px;font-size:16px;color:#4a3520;text-align:center;">发现新版本 v' + (serverVer||'') + ' (build ' + serverBuild + ')</h3>' +
+      '<div style="font-size:13px;color:#5c534a;line-height:1.7;white-space:pre-wrap;word-break:break-all;background:#faf7f1;border-radius:10px;padding:10px 12px;margin-bottom:14px;max-height:40vh;overflow-y:auto;">' + noteHtml + '</div>' +
+      '<div style="display:flex;gap:8px;">' +
+        '<button id="otaLater" style="flex:1;padding:10px;border-radius:10px;border:1px solid #ccc;background:#fff;font-size:13px;color:#666;">稍后更新</button>' +
+        '<button id="otaOk" style="flex:1;padding:10px;border-radius:10px;border:1px solid #8b6b3f;background:#8b6b3f;color:#fff;font-size:13px;">立即更新</button>' +
+      '</div>';
+    mask.appendChild(box);
+    document.body.appendChild(mask);
+
+    document.getElementById('otaOk').onclick = function(){
+      saveLocalBuild(serverBuild);   // 关键：点击更新即记住版本，不再反复弹
+      mask.remove();
+      location.reload();              // 重新加载，拉取最新 app.html
+    };
+    document.getElementById('otaLater').onclick = function(){
+      if(force){ return; }           // 强制更新不允许稍后
+      mask.remove();
+    };
+  }
+
+  function check(){
+    fetch(LIST_URL, { cache: 'no-store' })
+      .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
+      .then(function(data){
+        var serverBuild = parseInt(data.build || '0', 10);
+        if(!serverBuild) return;
+        var localBuild = readLocalBuild();
+        // 首次安装兜底：若本地没有记录，但页面自身 CUR_BUILD 已等于服务器版本，则直接记录，不弹窗
+        if(localBuild === 0 && CUR_BUILD >= serverBuild){
+          saveLocalBuild(serverBuild);
+          return;
+        }
+        if(serverBuild > localBuild){
+          showUpdateDialog(data.version, serverBuild, data.note, !!data.force);
+        }
+      })
+      .catch(function(){ /* 离线或文件不存在，静默不弹，不影响使用 */ });
+  }
+
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', check);
+  }else{
+    check();
+  }
+})();
+
+</script>
+
 <title>布料台账</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
